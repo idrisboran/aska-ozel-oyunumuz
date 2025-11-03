@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Yılan Oyunu</title>
+    <style>
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            background-color: #f0f0f0;
+            flex-direction: row; /* Yatay yerleşim */
+        }
+        canvas {
+            border: 1px solid #000;
+            background-color: #fff;
+            width: 80vw;  /* Genişlik */
+            height: 80vh; /* Yükseklik */
+        }
+        #score {
+            font-size: 24px;
+            font-family: Arial, sans-serif;
+            color: purple;
+            margin-left: 20px; /* Sağ tarafta biraz boşluk bırak */
+            align-self: flex-start; /* Üst kısımda hizala */
+        }
+        #message {
+            font-size: 24px;
+            font-family: Arial, sans-serif;
+            color: purple;
+            position: absolute;
+            top: 20px; /* Ekranın en üst kısmı */
+            display: none; /* Başlangıçta gizli */
+        }
+    </style>
+</head>
+<body>
+    <canvas id="gameCanvas"></canvas>
+    <div id="score">Skor: 0</div>
+    <div id="message"></div>
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const messageDiv = document.getElementById('message');
+        const scoreDiv = document.getElementById('score');
+
+        canvas.width = window.innerWidth * 0.7; // Ekranın %70'i
+        canvas.height = window.innerHeight * 0.7; // Ekranın %70'i
+
+        let box = 30; // Kekin ve yılanın boyutu
+        let snake = [{x: Math.floor(canvas.width / 2 / box) * box, y: Math.floor(canvas.height / 2 / box) * box}];
+        let direction = null;
+        let score = 0;
+
+        // Kek resmi
+        const cakeImage = new Image();
+        cakeImage.src = 'https://pbs.twimg.com/media/DqxCSRUWoAAp1qz.jpg'; // Kek resmi URL'si
+
+        // Kekin konumunu oluştur
+        let food = generateFood();
+
+        function generateFood() {
+            let x, y;
+            do {
+                x = Math.floor(Math.random() * (canvas.width / box)) * box;
+                y = Math.floor(Math.random() * (canvas.height / box)) * box;
+            } while ((x < 0 || x >= canvas.width - box * 1.5) || (y < 0 || y >= canvas.height - box * 1.5));
+            return { x, y };
+        }
+
+        cakeImage.onload = () => {
+            // Kek resmi yüklendiğinde oyunu başlat
+            game = setInterval(draw, 100);
+        };
+
+        // Yön değişikliği için tuşlara basılmasını dinle
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'ArrowUp' && direction !== 'down') direction = 'up';
+            else if (event.key === 'ArrowDown' && direction !== 'up') direction = 'down';
+            else if (event.key === 'ArrowLeft' && direction !== 'right') direction = 'left';
+            else if (event.key === 'ArrowRight' && direction !== 'left') direction = 'right';
+        });
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Yılanın her parçasını çizin
+            for (let i = 0; i < snake.length; i++) {
+                ctx.fillStyle = (i === 0) ? 'purple' : 'lightpurple'; // Yılan rengi mor
+                ctx.fillRect(snake[i].x, snake[i].y, box, box);
+                ctx.strokeStyle = 'darkpurple';
+                ctx.strokeRect(snake[i].x, snake[i].y, box, box);
+            }
+
+            // Kekin konumunu çiz
+            ctx.drawImage(cakeImage, food.x, food.y, box * 1.5, box * 1.5); // Kek boyutu büyütüldü
+
+            let snakeX = snake[0].x;
+            let snakeY = snake[0].y;
+
+            // Yılanın yönüne göre yeni konumu hesapla
+            if (direction === 'up') snakeY -= box;
+            if (direction === 'down') snakeY += box;
+            if (direction === 'left') snakeX -= box;
+            if (direction === 'right') snakeX += box;
+
+            // Kek yendiğinde
+            if (snakeX < food.x + box * 1.5 && snakeX + box > food.x && snakeY < food.y + box * 1.5 && snakeY + box > food.y) {
+                score++;
+                scoreDiv.innerText = `Skor: ${score}`; // Skoru güncelle
+                food = generateFood(); // Yeni kek konumu
+            } else {
+                snake.pop();
+            }
+
+            let newHead = {x: snakeX, y: snakeY};
+
+            // Yılanın kendisiyle çarpışma kontrolü
+            if (snakeX < 0 || snakeX >= canvas.width || snakeY < 0 || snakeY >= canvas.height || collision(newHead, snake)) {
+                gameOver();
+            }
+
+            snake.unshift(newHead);
+        }
+
+        function collision(head, array) {
+            for (let i = 1; i < array.length; i++) { // Yılanın başı kendisiyle çarpışmamalı
+                if (head.x === array[i].x && head.y === array[i].y) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        function gameOver() {
+            clearInterval(game);
+            let message = '';
+            if (score < 10) {
+                message = "Daha iyisini yaparsın aşkım bu ne";
+            } else if (score < 20) {
+                message = "Helal aşkım çok daha iyisini yaparsın seni çok seviyorum";
+            } else if (score < 30) {
+                message = "Bu kadarını bende beklememiştim, helal aşkıma aşığım!";
+            } else {
+                message = "Mükemmel bir performans aşkım seni çok seviyorum";
+            }
+            messageDiv.innerText = message + ` Skorun: ${score}`;
+            messageDiv.style.display = 'block';
+            setTimeout(restartGame, 2000); // 2 saniye bekleyip yeniden başlat
+        }
+
+        function restartGame() {
+            score = 0;
+            direction = null;
+            snake = [{x: Math.floor(canvas.width / 2 / box) * box, y: Math.floor(canvas.height / 2 / box) * box}];
+            food = generateFood(); // Yeni kek konumu
+            messageDiv.style.display = 'none';
+            scoreDiv.innerText = `Skor: ${score}`; // Skoru sıfırla
+            game = setInterval(draw, 100); // Yeni oyun döngüsü
+        }
+
+    </script>
+</body>
+</html>
